@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LPS SPM Analysis | BSL Division</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.1.0"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        :root {
+            --ir-blue: #003366; --ir-gold: #ffcc00; --ir-red: #d32f2f;
+            --light-bg: #f0f2f5; --card-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            margin: 0; 
+            background: var(--light-bg); 
+            display: flex; 
+            height: 100vh; 
+            overflow: hidden; 
+        }
+        
+        /* Responsive Layout Switch */
+        @media (max-width: 992px) {
+            body { flex-direction: column; overflow: auto; height: auto; }
+            aside { width: 100% !important; max-height: none !important; border-right: none !important; border-bottom: 1px solid #ddd; box-sizing: border-box; }
+            main { padding: 10px !important; }
+            .card { padding: 15px !important; }
+        }
+        
+        aside { width: 380px; background: #fff; border-right: 1px solid #ddd; padding: 15px; overflow-y: auto; z-index: 10; display: flex; flex-direction: column; }
+        .logo-area { margin-bottom: 15px; text-align: center; border-bottom: 3px solid var(--ir-gold); padding-bottom: 10px; }
+        .logo-main { font-size: 20px; font-weight: 900; color: var(--ir-blue); text-transform: uppercase; }
+        
+        .section-title { font-size: 11px; font-weight: 800; color: #fff; margin: 12px 0 8px 0; padding: 6px; background: var(--ir-blue); border-radius: 4px; text-transform: uppercase; }
+        label { display: block; font-size: 10px; font-weight: 700; color: #555; text-transform: uppercase; margin-top: 5px; }
+        input, select { width: 100%; padding: 8px; border: 1.5px solid #dfe3e8; border-radius: 6px; font-size: 12px; box-sizing: border-box; }
+        
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; margin-top: 8px; font-size: 13px; text-transform: uppercase; transition: 0.2s; }
+        .btn-primary { background: var(--ir-blue); color: white; }
+        .btn-pdf { background: var(--ir-red); color: white; margin-top: 15px; }
+
+        main { flex: 1; padding: 20px; overflow-y: auto; display: flex; justify-content: center; align-items: flex-start; }
+        
+        /* Fluid width for responsiveness */
+        .card { 
+            background: white; padding: 30px; border-radius: 8px; box-shadow: var(--card-shadow); 
+            width: 100%; max-width: 1050px; min-height: 500px; display: flex; flex-direction: column; position: relative; border-top: 8px solid var(--ir-blue);
+            box-sizing: border-box;
+        }
+        
+        /* This rule guarantees that when html2canvas captures the card, it is locked into desktop dimensions */
+        .card.printing-forced {
+            width: 1050px !important;
+            max-width: 1050px !important;
+            min-height: 750px !important;
+        }
+        
+        .screen-heading { text-align: center; color: var(--ir-blue); margin-bottom: 20px; font-size: 20px; font-weight: 800; border-bottom: 1px dashed #ccc; padding-bottom: 10px; }
+        
+        #pdfHeader { display: none; }
+        .report-line { display: flex; justify-content: space-between; border-bottom: 1px solid #000; padding: 8px 0; font-size: 12px; gap: 10px; flex-wrap: wrap; }
+        .val { font-weight: 700; color: #000; }
+        
+        .canvas-container { flex: 1; margin: 15px 0; position: relative; min-height: 400px; height: 100%; width: 100%; }
+        
+        .footer-area { display: none; width: 100%; margin-top: auto; padding-top: 15px; border-top: 2px solid var(--ir-blue); }
+        .irr-notice { color: var(--ir-red); background: #fff5f5; border: 2px solid var(--ir-red); padding: 10px; margin-bottom: 15px; border-radius: 4px; font-weight: 800; font-size: 14px; text-align: center; }
+        .sig-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
+        .sig-box { text-align: center; width: 250px; border-top: 1px solid #000; padding-top: 5px; }
+        
+        .sidebar-creds { margin-top: 15px; font-size: 10px; color: #666; border-top: 1px solid #eee; padding-top: 10px; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+    <aside>
+        <div class="logo-area"><div class="logo-main">LPS SPM Analysis</div><div style="font-size:10px; font-weight:bold;">BSL DIVISION</div></div>
+        
+        <div class="section-title">1. Pilot & Duty (LPS)</div>
+        <label>LPS Name</label><input type="text" id="lpsName" placeholder="Enter LPS Name" oninput="updateHeading()">
+        <div style="display:flex; gap:5px; margin-top:5px">
+            <div style="flex:1"><label>Desig</label><input type="text" id="desig" value="LPS"></div>
+            <div style="flex:1"><label>LPS HQ</label><input type="text" id="lpsHq" value="BSL"></div>
+        </div>
+        <div style="display:flex; gap:5px; margin-top:5px">
+            <div style="flex:1"><label>Mov. Date</label><input type="date" id="offDate" onchange="updateHeading()"></div>
+            <div style="flex:1"><label>Shift</label><select id="shift"><option>00-08</option><option>08-16</option><option>16-24</option></select></div>
+        </div>
+        <div style="display:flex; gap:5px; margin-top:5px">
+            <div style="flex:1"><label>Loco No</label><input type="text" id="locoNo"></div>
+            <div style="flex:1"><label>Base</label><input type="text" id="base"></div>
+        </div>
+
+        <div class="section-title">2. Analysis Data</div>
+        <input type="file" id="csvFile" accept=".csv">
+        <label>From Time</label><input type="datetime-local" id="fromTime">
+        <label>To Time</label><input type="datetime-local" id="toTime">
+        
+        <label>CLI Name</label>
+        <select id="cliSelect" onchange="handleCliChange()"><option value="">-- Select CLI --</option></select>
+        <label>Analysis Date</label><input type="date" id="analysisDate">
+
+        <button class="btn btn-primary" onclick="loadAndPlot()">Generate Chart</button>
+
+        <div id="safetySection" style="display:none; margin-top:10px; border: 1px solid var(--ir-gold); padding: 10px; background: #fffef0; border-radius: 6px;">
+            <div style="font-size: 10px; font-weight: 800; margin-bottom: 5px;">3. SAFETY CHECKS</div>
+            <div style="display:flex; gap:5px">
+                <div style="flex:1"><label>Brake Power</label><select id="bpTest"><option>Yes</option><option>No</option></select></div>
+                <div style="flex:1"><label>Cab Change</label><select id="cabChange"><option>Yes</option><option>No</option></select></div>
+            </div>
+            <button class="btn btn-pdf" onclick="exportPDF()">Export Landscape PDF</button>
+        </div>
+        
+        <div class="sidebar-creds">
+            <strong>Developed by:</strong> T M Kulkarni, CLI/BSL<br>
+            <strong>Guidance:</strong> Shri Himanshu Ramdeo, Sr.DEE(TRO) & Shri Shubham Radke, DEE(TRO) BSL
+        </div>
+    </aside>
+
+    <main>
+        <div id="reportArea" class="card">
+            <div id="screenTitle" class="screen-heading">SPM Analysis of LPS ______ dated ______</div>
+            
+            <div id="pdfHeader">
+                <div style="text-align: center; margin-bottom: 10px; border-bottom: 2px solid var(--ir-blue); padding-bottom: 5px;">
+                    <h2 style="margin:0; color: var(--ir-blue); font-size: 22px;">CENTRAL RAILWAY - BHUSAWAL DIVISION</h2>
+                    <h3 style="margin:5px 0; font-size: 16px;">LPS SPM Shunting Analysis Report</h3>
+                </div>
+                <div class="report-line">
+                    <span>LPS Name: <span class="val" id="outLps"></span></span>
+                    <span>Desig: <span class="val" id="outDesig"></span></span>
+                    <span>LPS HQ: <span class="val" id="outLpsHq"></span></span>
+                    <span>Mov. Date: <span class="val" id="outMovDate"></span></span>
+                </div>
+                <div class="report-line">
+                    <span>Loco: <span class="val" id="outLoco"></span> (<span id="outBase"></span>)</span>
+                    <span>Shift: <span class="val" id="outShift"></span></span>
+                    <span>Brake Power: <span class="val" id="outBp"></span> | Cab Change: <span class="val" id="outCab"></span></span>
+                    <span style="color:red">Max Speed: <span class="val" id="outMaxS" style="color:red"></span> km/h</span>
+                </div>
+            </div>
+
+            <div class="canvas-container"><canvas id="chart"></canvas></div>
+
+            <div id="footerArea" class="footer-area">
+                <div id="irrNotice" class="irr-notice" style="display:none">⚠️ IRREGULARITY: <span id="irrText"></span></div>
+                <div class="sig-row">
+                    <div style="font-size: 11px;">
+                        <strong>Analyzed By:</strong> <span id="footerCliName" class="val"></span><br>
+                        <strong>CLI HQ:</strong> <span id="footerCliHq" class="val"></span><br>
+                        <strong>Report Date:</strong> <span id="outAnDate" class="val"></span>
+                    </div>
+                    <div class="sig-box">
+                        <p style="margin-top: 40px;"><strong>Signature of CLI</strong></p>
+                    </div>
+                </div>
+                <div style="text-align:center; font-size:9px; color:#777; margin-top:10px; border-top:1px solid #eee; padding-top:5px;">
+                    Developed by T M Kulkarni, CLI/BSL | Guidance: Sr.DEE(TRO) & DEE(TRO) BSL
+                </div>
+            </div>
+        </div>
+    </main>
+
+<script>
+const cliData = [
+    {n:"P R Tikas",h:"AK"},{n:"Md Ejaz Khan",h:"BAU"},{n:"P T CHANDANKHEDE",h:"BD"},{n:"V K Koreti",h:"BD"},
+    {n:"Umesh S Kale",h:"BD"},{n:"S S Narnaware",h:"BD"},{n:"S C Patil",h:"BD"},{n:"YUNUS KHAN",h:"BSL"},
+    {n:"K M SINGH",h:"BSL"},{n:"A K PANDEY",h:"BSL"},{n:"S K SAWKARE",h:"BSL"},{n:"M J RAWAT",h:"BSL"},
+    {n:"N MISHRA",h:"BSL"},{n:"M N AMBADE",h:"BSL"},{n:"V B SONAWANE",h:"BSL"},{n:"S K SHARMA",h:"BSL"},
+    {n:"R R MAHOUR",h:"BSL"},{n:"J P SINGH",h:"BSL"},{n:"DHANANJAY SINGH",h:"BSL"},{n:"B S YADAV",h:"BSL"},
+    {n:"K S RAJPUT",h:"BSL"},{n:"U S MEENA",h:"BSL"},{n:"SANJEEV KUMAR",h:"BSL"},{n:"DIPAK PAWAR",h:"BSL"},
+    {n:"R R BANSELE",h:"BSL"},{n:"T C SIPPY",h:"BSL"},{n:"MAHARAJ SINGH",h:"BSL"},{n:"T P SINGH",h:"BSL"},
+    {n:"H S SHARMA",h:"BSL"},{n:"S S Avharkar",h:"BSL"},{n:"V K Dubey",h:"BSL"},{n:"V N Barhate",h:"BSL"},
+    {n:"R N Ghate",h:"BSL"},{n:"Faruk Deshpande",h:"BSL"},{n:"R L Patil",h:"BSL"},{n:"R M Kanojiya",h:"BSL"},
+    {n:"M P Nikam",h:"BSL"},{n:"Satish Kumar",h:"BSL"},{n:"CHANDRA PRAKASH",h:"BSL"},{n:"Amit Saxena",h:"BSL"},
+    {n:"T M Kulkarni",h:"BSL"},{n:"Sanjiv Ram",h:"BSL"},{n:"Mahesh Kumar",h:"BSL"},{n:"Satyapal Singh",h:"BSL"},
+    {n:"Aditya Kr Singh",h:"BSL"},{n:"R K Meghwal",h:"BSL"},{n:"M S Ingale",h:"BSL"},{n:"R K Singh",h:"BSL"},
+    {n:"D D Kolhe",h:"BSL"},{n:"S B Rajbhar",h:"BSL"},{n:"M K Verma",h:"BSL"},{n:"B K Kethwas",h:"BSL"},
+    {n:"V M Pahurkar",h:"BSL"},{n:"J S Bhathal",h:"BSL"},{n:"V S Sathe",h:"BSL"},{n:"J G Parate",h:"BSL"},
+    {n:"G R Dawange",h:"BSL"},{n:"K M Malviya",h:"BSL"},{n:"D B Hiwale",h:"BSL"},{n:"P S Bhole",h:"BSL"},
+    {n:"Satya Deo Rao",h:"BSL"},{n:"T N Khongare",h:"BSL"},{n:"J S Rauth",h:"BSL"},{n:"R D More",h:"CSN"},
+    {n:"K P Baby",h:"IGPX"},{n:"Ibrahim Khan",h:"IGPX"},{n:"Y A Tadvi",h:"JL"},{n:"K K Rai",h:"BSL"},
+    {n:"JAVED KHAN",h:"MMR"},{n:"N M Shivdas",h:"MMR"},{n:"C R Bhalerao",h:"MMR"},{n:"J W Shivabhakta",h:"MMR"},
+    {n:"G M SABLE",h:"NGN"},{n:"Manvir Singh",h:"BSL"},{n:"Surendra Rao",h:"NGN"},{n:"R N Jaykar",h:"NGN"},
+    {n:"R C Meena",h:"NGN"}
+];
+
+const cliSelect = document.getElementById('cliSelect');
+cliData.forEach(c => { let opt = document.createElement('option'); opt.value = c.n; opt.text = c.n; cliSelect.add(opt); });
+
+function handleCliChange() {
+    const selected = cliData.find(c => c.n === cliSelect.value);
+    if (selected) document.getElementById('footerCliHq').innerText = selected.h;
+}
+
+document.getElementById('analysisDate').valueAsDate = new Date();
+
+function updateHeading() {
+    const name = document.getElementById('lpsName').value || "______";
+    const date = formatDate(document.getElementById('offDate').value) || "______";
+    document.getElementById('screenTitle').innerText = `SPM Analysis of ${name} dated ${date}`;
+}
+
+const formatDate = (d) => d ? d.split('-').reverse().join('-') : '';
+
+let chartInstance;
+async function loadAndPlot() {
+    const file = document.getElementById('csvFile').files[0];
+    const fromStr = document.getElementById('fromTime').value, toStr = document.getElementById('toTime').value;
+    if (!file || !fromStr || !toStr) { alert("Input file and time range."); return; }
+
+    const fromTime = new Date(fromStr), toTime = new Date(toStr);
+    const rows = (await file.text()).trim().split(/\r?\n/).map(r => r.split(/\t|,/));
+    let filteredData = [], maxS = 0;
+    for (let i = 1; i < rows.length; i++) {
+        const time = new Date(rows[i][1]), speed = parseFloat(rows[i][4]);
+        if (time >= fromTime && time <= toTime && !isNaN(speed)) {
+            filteredData.push({ time, speed });
+            if (speed > maxS) maxS = speed;
+        }
+    }
+    if (filteredData.length === 0) { alert("No data found."); return; }
+
+    document.getElementById('outLps').innerText = document.getElementById('lpsName').value;
+    document.getElementById('outDesig').innerText = document.getElementById('desig').value;
+    document.getElementById('outLpsHq').innerText = document.getElementById('lpsHq').value;
+    document.getElementById('outMovDate').innerText = formatDate(document.getElementById('offDate').value);
+    document.getElementById('outShift').innerText = document.getElementById('shift').value;
+    document.getElementById('outLoco').innerText = document.getElementById('locoNo').value;
+    document.getElementById('outBase').innerText = document.getElementById('base').value;
+    document.getElementById('outAnDate').innerText = formatDate(document.getElementById('analysisDate').value);
+    document.getElementById('footerCliName').innerText = cliSelect.value;
+    document.getElementById('outMaxS').innerText = maxS.toFixed(1);
+    
+    document.getElementById('safetySection').style.display = 'block';
+
+    if (chartInstance) chartInstance.destroy();
+    
+    const ctx = document.getElementById('chart').getContext('2d');
+    chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: filteredData.map(d => d.time.toTimeString().split(' ')[0]),
+            datasets: [{ label: 'Speed (km/h)', data: filteredData.map(d => d.speed), borderColor: '#003366', borderWidth: 2, pointRadius: 0, fill: true, backgroundColor: 'rgba(0,51,102,0.1)' }]
+        },
+        options: { 
+            responsive: true, 
+            maintainAspectRatio: false,
+            plugins: {
+                annotation: {
+                    annotations: {
+                        line1: {
+                            type: 'line',
+                            yMin: 15,
+                            yMax: 15,
+                            borderColor: 'red',
+                            borderWidth: 2,
+                            borderDash: [6, 6],
+                            label: {
+                                display: true,
+                                content: 'Shunting Limit (15 km/h)',
+                                position: 'end',
+                                backgroundColor: 'rgba(211, 47, 47, 0.8)',
+                                color: 'white',
+                                font: { size: 10 }
+                            }
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: { beginAtZero: true, max: Math.max(20, Math.ceil(maxS / 5) * 5) }
+            }
+        }
+    });
+}
+
+async function exportPDF() {
+    const bp = document.getElementById('bpTest').value, cab = document.getElementById('cabChange').value;
+    document.getElementById('outBp').innerText = bp; document.getElementById('outCab').innerText = cab;
+
+    let irr = [];
+    if(bp==='No') irr.push("Brake Power Test Not Performed");
+    if(cab==='No') irr.push("Cab Change Not Done");
+    if(irr.length > 0) {
+        document.getElementById('irrNotice').style.display = 'block';
+        document.getElementById('irrText').innerText = irr.join(", ");
+    } else document.getElementById('irrNotice').style.display = 'none';
+
+    const reportCard = document.getElementById('reportArea');
+
+    // 1. Enter Print Prep Phase: Setup layout displays
+    document.getElementById('screenTitle').style.display = 'none';
+    document.getElementById('pdfHeader').style.display = 'block';
+    document.getElementById('footerArea').style.display = 'block';
+    
+    // 2. FORCE desktop dimensions on the element so the canvas rendering is always consistent
+    reportCard.classList.add('printing-forced');
+    if (chartInstance) chartInstance.resize(); // Recalculate chart canvas sizing matching 1050px
+
+    setTimeout(async () => {
+        // 3. Take canvas image snapshot at targeted scale
+        const canvas = await html2canvas(reportCard, { 
+            scale: 2,
+            useCORS: true,
+            logging: false
+        });
+        
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('l', 'mm', 'a4');
+        
+        // Match margins perfectly with A4 landscape aspect boundaries (297mm x 210mm)
+        doc.addImage(canvas.toDataURL('image/png'), 'PNG', 5, 5, 287, (canvas.height * 287) / canvas.width);
+        doc.save(`SPM_Landscape_${document.getElementById('lpsName').value || 'Report'}.pdf`);
+        
+        // 4. Teardown Print Phase: Restore fluid UI layouts for mobile/tablet screens
+        reportCard.classList.remove('printing-forced');
+        document.getElementById('screenTitle').style.display = 'block';
+        document.getElementById('pdfHeader').style.display = 'none';
+        document.getElementById('footerArea').style.display = 'none';
+        
+        if (chartInstance) chartInstance.resize(); // Reset chart aspect ratio to look good on device screen
+    }, 400);
+}
+</script>
+</body>
+</html>
